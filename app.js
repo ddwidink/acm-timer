@@ -15,7 +15,7 @@ const ic = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
 /* ---------- 저장 ---------- */
 const KEY = 'acm-timer-1', EX = ['스쿼트', '푸시업', '마운틴 클라이머', '버피'];
 const base = { prep: 10, work: 20, rest: 10, rounds: 8, sets: 1, setRest: 60, teams: 4, ex: EX };
-const SOUND = { vol: 80, voice: true, names: true, count3: true, tick: false, interval: true, start: 'horn', loud: false };
+const SOUND = { vol: 80, voice: true, names: true, count3: true, tick: true, interval: true, start: 'horn', loud: false };
 const copy = o => JSON.parse(JSON.stringify(o));
 const fresh = () => ({
   mode: 'solo', solo: copy(base), group: copy({ ...base, rest: 15 }), sound: { ...SOUND }, log: [],
@@ -29,7 +29,9 @@ let S = fresh();
 try {
   const o = JSON.parse(localStorage.getItem(KEY));
   if (o) S = { ...S, ...o, solo: { ...S.solo, ...o.solo }, group: { ...S.group, ...o.group }, sound: { ...SOUND, ...o.sound } };
+  if (o && !o.clock) S.sound.tick = true; // 시계 소리가 생기기 전 저장본은 한 번 켜 줌
 } catch (e) {}
+S.clock = 1;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const cfg = () => S[S.mode];
 const total = c => Engine.clock(Engine.build(c).total);
@@ -111,7 +113,7 @@ function sound() {
   const s = S.sound, sw = (k, l, off) => `<label class="row">${l}<input type="checkbox" class="sw" id="s-${k}" data-snd="${k}" ${s[k] ? 'checked' : ''} ${off ? 'disabled' : ''}></label>`;
   app.innerHTML = `<div class="page"><div class="head"><button class="ib" data-go="home" aria-label="뒤로">${ic('back')}</button><h1>사운드 설정</h1></div><div class="body"><div class="narrow">
   <p class="cap">전체 볼륨</p><input type="range" id="vol" min="0" max="100" step="5" value="${s.vol}" aria-label="전체 볼륨">
-  ${sw('voice', '음성 안내')}${sw('names', '운동 이름 읽기', !s.voice)}${sw('count3', '마지막 3초 카운트')}${sw('tick', '틱 소리')}${sw('interval', '인터벌 사운드')}
+  ${sw('voice', '음성 안내')}${sw('names', '운동 이름 읽기', !s.voice)}${sw('count3', '마지막 3초 카운트')}${sw('tick', '째깍째깍 시계 소리')}${sw('interval', '인터벌 사운드')}
   <p class="cap" style="margin-top:18px">운동 시작 신호음</p><div class="chips">${HORN.map(h => `<button data-horn="${h[0]}" class="${s.start === h[0] ? 'on' : ''}">${h[1]}</button>`).join('')}</div>
   ${navigator.audioSession ? sw('loud', '무음 모드에서도 소리 내기') + '<p class="note">켜면 같은 기기에서 듣던 음악이 멈출 수 있어요.</p>' : ''}
   <button class="row dash" id="sreset" style="color:#ff7a6f">기본값으로 재설정</button></div></div></div>`;
@@ -173,7 +175,7 @@ function draw() {
     n.classList.toggle('long', sec >= 60);
     $('#left').textContent = Engine.clock(tl.total - pos);
     if (R.on && !R.muted && !changed) {
-      if (sec <= 3 && S.sound.count3) Sound.count(); else if (S.sound.tick) Sound.tick();
+      if (sec <= 3 && S.sound.count3) Sound.count(); else if (S.sound.tick) Sound.tick(sec % 2);
     }
   }
 }
@@ -250,7 +252,7 @@ app.addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.ex) { cfg().ex[t.dataset.ex] = t.value; save(); }
   if (t.id === 'vol') { S.sound.vol = +t.value; Sound.volume(+t.value); save(); }
-  if (t.dataset.snd) { S.sound[t.dataset.snd] = t.checked; save(); if (t.dataset.snd === 'voice') $('#s-names').disabled = !t.checked; }
+  if (t.dataset.snd) { S.sound[t.dataset.snd] = t.checked; save(); if (t.dataset.snd === 'voice') $('#s-names').disabled = !t.checked; if (t.dataset.snd === 'tick' && t.checked) { Sound.unlock(S.sound); for (let i = 0; i < 4; i++) setTimeout(() => Sound.tick(i % 2), 80 + i * 500); } }
 });
 app.addEventListener('change', e => { if (e.target.id === 'vol') { Sound.unlock(S.sound); setTimeout(() => Sound.count(), 60); } });
 addEventListener('keydown', e => {

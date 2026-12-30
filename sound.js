@@ -24,7 +24,27 @@ const Sound = {
     a.gain.setValueAtTime(g, t + len * .7); a.gain.linearRampToValueAtTime(0, t + len);
     o.connect(a); a.connect(this.out); o.start(t); o.stop(t + len + .02);
   },
-  tick() { this.tone(1100, 0, .035, 'sine', .3); },
+  // 시계 소리: "째"(높게)와 "깍"(낮게)을 번갈아. 짧은 잡음 + 나무 울림
+  tick(low) {
+    const c = this.ctx;
+    if (!c || c.state !== 'running') return;
+    if (!this.noise) {
+      this.noise = c.createBuffer(1, Math.ceil(c.sampleRate * .05), c.sampleRate);
+      const d = this.noise.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const t = c.currentTime, end = t + .06;
+    const fade = (src, g, len) => {
+      const a = c.createGain();
+      a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(.001, t + len);
+      src.connect(a); a.connect(this.out);
+    };
+    const n = c.createBufferSource(), f = c.createBiquadFilter(), o = c.createOscillator();
+    n.buffer = this.noise; f.type = 'bandpass'; f.frequency.value = low ? 2300 : 3400; f.Q.value = 1.5;
+    n.connect(f); fade(f, 1.1, .03);
+    o.type = 'triangle'; o.frequency.value = low ? 1150 : 1700; fade(o, .4, .05);
+    n.start(t); o.start(t); o.stop(end);
+  },
   count() { this.tone(880, 0, .13); },
   start(kind) {
     if (kind === 'horn') [[392, 0, .13], [523, .14, .13], [659, .28, .13], [784, .42, .4]].forEach(([f, a, l]) => { this.tone(f, a, l, 'sawtooth', .28); this.tone(f * 1.5, a, l, 'sawtooth', .1); });
