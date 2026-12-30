@@ -47,7 +47,7 @@ $('#ask').onclose = () => { const f = onNo; onNo = null; if (f) f(); };
 
 /* ---------- 첫 화면 ---------- */
 const PRESET = [['클래식', 20, 10, 8], ['입문', 15, 15, 6], ['강화', 30, 15, 8]];
-const LIMIT = { prep: [0, 60, 5], work: [5, 300, 5], rest: [0, 300, 5], rounds: [1, 30, 1], sets: [1, 10, 1], setRest: [0, 300, 10], teams: [2, 6, 1] };
+const LIMIT = { prep: [0, 60], work: [1, 300], rest: [0, 300], rounds: [1, 30], sets: [1, 10], setRest: [0, 300], teams: [2, 6] };
 const step = (k, label, color, unit = '') => `<div class="row"><span style="color:${color}">${label}</span><span class="stp"><button data-step="${k}" data-by="-1" aria-label="${label} 줄이기">−</button><span class="n" id="v-${k}">${cfg()[k]}</span><button data-step="${k}" data-by="1" aria-label="${label} 늘리기">+</button></span></div>`;
 
 function home() {
@@ -66,9 +66,11 @@ function home() {
   </div></div></div>
   <div class="foot"><button class="start" id="start"><span>시작</span><span class="n" id="tot">${total(c)}</span></button></div></div>`;
 }
-function bump(k, by) {
-  const c = cfg(), [lo, hi, st] = LIMIT[k], was = c[k];
-  c[k] = Math.min(hi, Math.max(lo, c[k] + by * st));
+// 1씩 바뀜. fast = 오래 누를 때 5의 배수로 건너뜀
+function bump(k, by, fast) {
+  const c = cfg(), [lo, hi] = LIMIT[k], was = c[k];
+  const to = fast ? (by > 0 ? Math.floor(was / 5) + 1 : Math.ceil(was / 5) - 1) * 5 : was + by;
+  c[k] = Math.min(hi, Math.max(lo, to));
   if (c[k] === was) return false;
   save();
   $('#v-' + k).textContent = c[k]; $('#tot').textContent = total(c);
@@ -81,7 +83,8 @@ const stopHold = () => { clearTimeout(hold); clearInterval(hold); if (held) { he
 app.addEventListener('pointerdown', e => {
   const b = e.target.closest('[data-step]'); if (!b) return;
   bump(b.dataset.step, +b.dataset.by); held = 1;
-  hold = setTimeout(() => { hold = setInterval(() => bump(b.dataset.step, +b.dataset.by), 90); }, 450);
+  let n = 0;
+  hold = setTimeout(() => { hold = setInterval(() => bump(b.dataset.step, +b.dataset.by, ++n > 15 && LIMIT[b.dataset.step][1] >= 60), 110); }, 450);
 });
 for (const x of ['pointerup', 'pointercancel']) addEventListener(x, stopHold);
 app.addEventListener('contextmenu', e => { if (e.target.closest('button')) e.preventDefault(); });
