@@ -19,6 +19,7 @@ svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
 .cols{display:grid;gap:22px;max-width:1240px;margin:auto}
 .narrow{max-width:620px;margin:auto}
 @media(min-width:760px){.cols{grid-template-columns:1fr 1fr}.head,.body,.foot{padding-left:calc(var(--sl) + 32px);padding-right:calc(var(--sr) + 32px)}}
+[hidden]{display:none!important}
 .chips{display:flex;gap:10px;margin-bottom:12px}
 .chips button{flex:1;min-height:52px;border-radius:14px;background:var(--card);padding:8px 4px;font-size:17px}
 .chips small{display:block;font-size:14px;color:#bbb}

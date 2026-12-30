@@ -15,7 +15,7 @@ const ic = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
 /* ---------- 저장 ---------- */
 const KEY = 'acm-timer-1', EX = ['스쿼트', '푸시업', '마운틴 클라이머', '버피'];
 const base = { prep: 10, work: 20, rest: 10, rounds: 8, sets: 1, setRest: 60, teams: 4, ex: EX };
-const SOUND = { vol: 80, voice: true, names: true, count3: true, tick: true, interval: true, start: 'horn', loud: false };
+const SOUND = { vol: 80, voice: true, names: true, count3: true, tick: true, beat: 4, interval: true, start: 'horn', loud: false };
 const copy = o => JSON.parse(JSON.stringify(o));
 const fresh = () => ({
   mode: 'solo', solo: copy(base), group: copy({ ...base, rest: 15 }), sound: { ...SOUND }, log: [],
@@ -108,12 +108,18 @@ app.addEventListener('submit', e => {
 });
 
 /* ---------- 사운드 ---------- */
+let demo = [];
+function clockDemo() { // 고른 시계 소리를 잠깐 들려줌
+  demo.forEach(clearTimeout); Sound.unlock(S.sound);
+  const slow = S.sound.beat === 1;
+  demo = Array.from({ length: slow ? 3 : 8 }, (_, i) => setTimeout(() => { if (!R) Sound.tick(i % 2); }, 80 + i * (slow ? 1000 : 250)));
+}
 const HORN = [['horn', '나팔'], ['whistle', '호각'], ['bell', '종'], ['beep', '삐']];
 function sound() {
   const s = S.sound, sw = (k, l, off) => `<label class="row">${l}<input type="checkbox" class="sw" id="s-${k}" data-snd="${k}" ${s[k] ? 'checked' : ''} ${off ? 'disabled' : ''}></label>`;
   app.innerHTML = `<div class="page"><div class="head"><button class="ib" data-go="home" aria-label="뒤로">${ic('back')}</button><h1>사운드 설정</h1></div><div class="body"><div class="narrow">
   <p class="cap">전체 볼륨</p><input type="range" id="vol" min="0" max="100" step="5" value="${s.vol}" aria-label="전체 볼륨">
-  ${sw('voice', '음성 안내')}${sw('names', '운동 이름 읽기', !s.voice)}${sw('count3', '마지막 3초 카운트')}${sw('tick', '째깍째깍 시계 소리')}${sw('interval', '인터벌 사운드')}
+  ${sw('voice', '음성 안내')}${sw('names', '운동 이름 읽기', !s.voice)}${sw('count3', '마지막 3초 카운트')}${sw('tick', '째깍째깍 시계 소리')}<div class="chips" id="beats" ${s.tick ? '' : 'hidden'}>${[[4, '빠르게', '1초에 4번'], [1, '천천히', '1초에 1번']].map(b => `<button data-beat="${b[0]}" class="${s.beat === b[0] ? 'on' : ''}">${b[1]}<small>${b[2]}</small></button>`).join('')}</div>${sw('interval', '인터벌 사운드')}
   <p class="cap" style="margin-top:18px">운동 시작 신호음</p><div class="chips">${HORN.map(h => `<button data-horn="${h[0]}" class="${s.start === h[0] ? 'on' : ''}">${h[1]}</button>`).join('')}</div>
   ${navigator.audioSession ? sw('loud', '무음 모드에서도 소리 내기') + '<p class="note">켜면 같은 기기에서 듣던 음악이 멈출 수 있어요.</p>' : ''}
   <button class="row dash" id="sreset" style="color:#ff7a6f">기본값으로 재설정</button></div></div></div>`;
@@ -187,7 +193,8 @@ function clockTick(ph) {
   R.q = q;
   // 구간이 바뀌는 순간과 마지막 3초의 "삐" 자리는 비워 둠
   if (rem <= 0 || (q % 4 === 0 && rem <= 3000 && S.sound.count3)) return;
-  Sound.tick(q % 2, wait / 1000);
+  if (S.sound.beat === 1) { if (q % 4 === 0) Sound.tick(q / 4 % 2, wait / 1000); }
+  else Sound.tick(q % 2, wait / 1000);
 }
 function enter(ph, nx) {
   const { c, group } = R, last = ph.t === 'work' && ph.g === c.rounds * c.sets - 1, run = $('.run');
@@ -256,13 +263,14 @@ app.addEventListener('click', e => {
   if (d.load) { const r = S.routines[d.load]; S.mode = r.mode; S[r.mode] = copy(r.c); save(); home(); return toast(`"${r.name}" 불러왔어요`); }
   if (d.rdel) { const r = S.routines[d.rdel]; return ask(`"${r.name}" 루틴을 삭제할까요?`, '삭제', () => { S.routines.splice(+d.rdel, 1); save(); routines(); }); }
   if (d.horn) { S.sound.start = d.horn; save(); Sound.unlock(S.sound); setTimeout(() => Sound.start(d.horn), 60); return document.querySelectorAll('[data-horn]').forEach(x => x.classList.toggle('on', x === b)); }
+  if (d.beat) { S.sound.beat = +d.beat; save(); clockDemo(); return document.querySelectorAll('[data-beat]').forEach(x => x.classList.toggle('on', x === b)); }
   if (b.id === 'sreset') { S.sound = { ...SOUND }; save(); sound(); toast('기본값으로 바꿨어요'); }
 });
 app.addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.ex) { cfg().ex[t.dataset.ex] = t.value; save(); }
   if (t.id === 'vol') { S.sound.vol = +t.value; Sound.volume(+t.value); save(); }
-  if (t.dataset.snd) { S.sound[t.dataset.snd] = t.checked; save(); if (t.dataset.snd === 'voice') $('#s-names').disabled = !t.checked; if (t.dataset.snd === 'tick' && t.checked) { Sound.unlock(S.sound); for (let i = 0; i < 8; i++) setTimeout(() => Sound.tick(i % 2), 80 + i * 250); } }
+  if (t.dataset.snd) { S.sound[t.dataset.snd] = t.checked; save(); if (t.dataset.snd === 'voice') $('#s-names').disabled = !t.checked; if (t.dataset.snd === 'tick') { $('#beats').hidden = !t.checked; t.checked ? clockDemo() : demo.forEach(clearTimeout); } }
 });
 app.addEventListener('change', e => { if (e.target.id === 'vol') { Sound.unlock(S.sound); setTimeout(() => Sound.count(), 60); } });
 addEventListener('keydown', e => {
