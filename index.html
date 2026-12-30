@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>ACM타이머</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="혼자서도 여럿이서도 쓰는 타바타 인터벌 타이머">
+<meta name="theme-color" content="#1c1c1c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ACM타이머">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap" crossorigin>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main id="app"></main>
+<dialog id="ask"><p id="askText"></p><div><button id="askNo">계속하기</button><button id="askYes" class="red">끝내기</button></div></dialog>
+<div id="toast" role="status"></div>
+<script src="engine.js"></script>
+<script src="sound.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
