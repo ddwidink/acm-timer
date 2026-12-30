@@ -25,7 +25,7 @@ const Sound = {
     o.connect(a); a.connect(this.out); o.start(t); o.stop(t + len + .02);
   },
   // 시계 소리: "째"(높게)와 "깍"(낮게)을 번갈아. 짧은 잡음 + 나무 울림
-  tick(low) {
+  tick(low, delay = 0) {
     const c = this.ctx;
     if (!c || c.state !== 'running') return;
     if (!this.noise) {
@@ -33,10 +33,10 @@ const Sound = {
       const d = this.noise.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
-    const t = c.currentTime, end = t + .06;
+    const t = c.currentTime + delay, end = t + .06;
     const fade = (src, g, len) => {
       const a = c.createGain();
-      a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(.001, t + len);
+      a.gain.value = 0; a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(.001, t + len);
       src.connect(a); a.connect(this.out);
     };
     const n = c.createBufferSource(), f = c.createBiquadFilter(), o = c.createOscillator();

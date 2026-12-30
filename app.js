@@ -142,7 +142,7 @@ function begin() {
   muteIcon(); play();
 }
 const muteIcon = () => { $('#mute').innerHTML = ic(R.muted ? 'mute' : 'sound'); };
-function play() { Sound.unlock(S.sound); R.on = true; R.base = Date.now() - R.pos; paintPlay(); awake(); cancelAnimationFrame(raf); loop(); }
+function play() { Sound.unlock(S.sound); R.on = true; R.q = -1; R.base = Date.now() - R.pos; paintPlay(); awake(); cancelAnimationFrame(raf); loop(); }
 function pause() { if (!R.on) return; tick(); if (!R) return; R.on = false; cancelAnimationFrame(raf); Sound.hush(); sleep(); paintPlay(); }
 function paintPlay() { $('#play').innerHTML = ic(R.on ? 'pause' : 'play'); $('#play').ariaLabel = R.on ? '일시정지' : '계속'; $('.run').classList.toggle('paused', !R.on); }
 function loop() { if (!R || !R.on) return; tick(); if (R && R.on) raf = requestAnimationFrame(loop); }
@@ -153,7 +153,7 @@ function tick() {
   R.work += d.work; R.rest += d.rest; R.pos = p; draw();
 }
 function seek(p) {
-  R.pos = Math.max(0, Math.min(p, R.tl.total)); R.base = Date.now() - R.pos; R.i = -1; draw();
+  R.pos = Math.max(0, Math.min(p, R.tl.total)); R.base = Date.now() - R.pos; R.i = -1; R.q = -1; draw();
 }
 function skip(dir) {
   if (R.on) { tick(); if (!R) return; }
@@ -175,9 +175,19 @@ function draw() {
     n.classList.toggle('long', sec >= 60);
     $('#left').textContent = Engine.clock(tl.total - pos);
     if (R.on && !R.muted && !changed) {
-      if (sec <= 3 && S.sound.count3) Sound.count(); else if (S.sound.tick) Sound.tick(sec % 2);
+      if (sec <= 3 && S.sound.count3) Sound.count();
     }
   }
+  if (R.on && !R.muted && S.sound.tick) clockTick(ph);
+}
+// 1초에 4번 째깍째깍. 박자가 흔들리지 않게 다음 소리를 조금 미리 예약
+function clockTick(ph) {
+  const q = Math.floor(R.pos / 250) + 1, wait = q * 250 - R.pos, rem = ph.at + ph.d - q * 250;
+  if (q === R.q || wait > 120) return;
+  R.q = q;
+  // 구간이 바뀌는 순간과 마지막 3초의 "삐" 자리는 비워 둠
+  if (rem <= 0 || (q % 4 === 0 && rem <= 3000 && S.sound.count3)) return;
+  Sound.tick(q % 2, wait / 1000);
 }
 function enter(ph, nx) {
   const { c, group } = R, last = ph.t === 'work' && ph.g === c.rounds * c.sets - 1, run = $('.run');
@@ -252,7 +262,7 @@ app.addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.ex) { cfg().ex[t.dataset.ex] = t.value; save(); }
   if (t.id === 'vol') { S.sound.vol = +t.value; Sound.volume(+t.value); save(); }
-  if (t.dataset.snd) { S.sound[t.dataset.snd] = t.checked; save(); if (t.dataset.snd === 'voice') $('#s-names').disabled = !t.checked; if (t.dataset.snd === 'tick' && t.checked) { Sound.unlock(S.sound); for (let i = 0; i < 4; i++) setTimeout(() => Sound.tick(i % 2), 80 + i * 500); } }
+  if (t.dataset.snd) { S.sound[t.dataset.snd] = t.checked; save(); if (t.dataset.snd === 'voice') $('#s-names').disabled = !t.checked; if (t.dataset.snd === 'tick' && t.checked) { Sound.unlock(S.sound); for (let i = 0; i < 8; i++) setTimeout(() => Sound.tick(i % 2), 80 + i * 250); } }
 });
 app.addEventListener('change', e => { if (e.target.id === 'vol') { Sound.unlock(S.sound); setTimeout(() => Sound.count(), 60); } });
 addEventListener('keydown', e => {
